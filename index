@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="description" content="VIVARKA - Suivi santé conversationnel avec IA"/>
+<meta name="theme-color" content="#4F46E5"/>
+<title>VIVARKA</title>
+<link rel="manifest" href="manifest.json"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --indigo:#4F46E5;--indigo-dark:#3730A3;--indigo-light:#EEF2FF;
+  --green:#10B981;--yellow:#F59E0B;--orange:#F97316;--red:#EF4444;
+  --gray-50:#F9FAFB;--gray-100:#F3F4F6;--gray-200:#E5E7EB;
+  --gray-400:#9CA3AF;--gray-600:#4B5563;--gray-800:#1F2937;
+  --white:#FFFFFF;--shadow:0 1px 3px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.06);
+  --shadow-lg:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -2px rgba(0,0,0,.05);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--gray-50);color:var(--gray-800);min-height:100vh}
+.hidden{display:none!important}
+/* Auth */
+#auth-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#EEF2FF 0%,#F5F3FF 100%);padding:1rem}
+.auth-card{background:var(--white);border-radius:1.5rem;box-shadow:var(--shadow-lg);width:100%;max-width:420px;padding:2.5rem}
+.auth-logo{text-align:center;margin-bottom:2rem}
+.auth-logo h1{font-size:2rem;font-weight:800;color:var(--indigo)}
+.auth-logo p{color:var(--gray-400);font-size:.875rem;margin-top:.25rem}
+.tab-group{display:flex;background:var(--gray-100);border-radius:.75rem;padding:.25rem;margin-bottom:1.5rem}
+.tab-btn{flex:1;padding:.5rem;border:none;background:transparent;border-radius:.5rem;font-size:.875rem;font-weight:500;cursor:pointer;transition:all .2s;color:var(--gray-400)}
+.tab-btn.active{background:var(--white);color:var(--indigo);box-shadow:var(--shadow)}
+.form-group{margin-bottom:1rem}
+.form-group label{display:block;font-size:.875rem;font-weight:500;color:var(--gray-600);margin-bottom:.375rem}
+.form-group input{width:100%;padding:.625rem 1rem;border:1.5px solid var(--gray-200);border-radius:.75rem;font-size:.875rem;outline:none;transition:border-color .2s}
+.form-group input:focus{border-color:var(--indigo)}
+.btn-primary{width:100%;padding:.75rem;background:var(--indigo);color:var(--white);border:none;border-radius:.75rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:background .2s}
+.btn-primary:hover{background:var(--indigo-dark)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.alert-box{padding:.75rem 1rem;border-radius:.75rem;font-size:.875rem;margin-bottom:1rem}
+.alert-error{background:#FEF2F2;border:1px solid #FECACA;color:#DC2626}
+.alert-success{background:#F0FDF4;border:1px solid #BBF7D0;color:#16A34A}
+.alert-warn{background:#FFFBEB;border:1px solid #FDE68A;color:#D97706}
+/* App Layout */
+#app-screen{display:flex;flex-direction:column;min-height:100vh}
+nav{background:var(--white);border-bottom:1px solid var(--gray-200);box-shadow:var(--shadow);position:sticky;top:0;z-index:100}
+.nav-inner{max-width:1200px;margin:0 auto;padding:0 1rem;display:flex;align-items:center;justify-content:space-between;height:3.5rem}
+.nav-brand{font-size:1.25rem;font-weight:800;color:var(--indigo)}
+.nav-brand span{font-size:.75rem;font-weight:400;color:var(--gray-400);margin-left:.5rem}
+.nav-tabs{display:flex;gap:.25rem}
+.nav-tab{padding:.5rem .875rem;border:none;background:transparent;border-radius:.625rem;font-size:.8125rem;font-weight:500;cursor:pointer;color:var(--gray-400);transition:all .2s}
+.nav-tab.active{background:var(--indigo-light);color:var(--indigo)}
+.nav-tab:hover:not(.active){background:var(--gray-100);color:var(--gray-600)}
+.nav-right{display:flex;align-items:center;gap:.75rem}
+.lang-toggle{padding:.375rem .75rem;border:1.5px solid var(--gray-200);border-radius:.5rem;font-size:.75rem;font-weight:600;cursor:pointer;background:var(--white);color:var(--gray-600);transition:all .2s}
+.lang-toggle:hover{border-color:var(--indigo);color:var(--indigo)}
+.logout-btn{padding:.375rem .75rem;border:none;background:transparent;font-size:.75rem;color:var(--gray-400);cursor:pointer;border-radius:.5rem;transition:all .2s}
+.logout-btn:hover{background:#FEF2F2;color:var(--red)}
+/* Offline banner */
+#offline-banner{background:#F97316;color:var(--white);text-align:center;padding:.5rem;font-size:.8125rem;display:none}
+/* Main content */
+main{flex:1;max-width:1200px;margin:0 auto;width:100%;padding:1.5rem 1rem}
+/* Chat */
+.chat-container{display:flex;flex-direction:column;height:calc(100vh - 8rem);max-height:700px}
+.chat-messages{flex:1;overflow-y:auto;padding:1rem;background:var(--white);border-radius:1rem 1rem 0 0;border:1px solid var(--gray-200);border-bottom:none}
+.chat-messages::-webkit-scrollbar{width:4px}
+.chat-messages::-webkit-scrollbar-thumb{background:var(--gray-200);border-radius:2px}
+.msg{display:flex;margin-bottom:1rem;gap:.75rem;align-items:flex-end}
+.msg.user{flex-direction:row-reverse}
+.msg-avatar{width:2rem;height:2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.875rem;flex-shrink:0}
+.msg.bot .msg-avatar{background:var(--indigo-light);color:var(--indigo)}
+.msg.user .msg-avatar{background:var(--indigo);color:var(--white)}
+.msg-bubble{max-width:75%;padding:.75rem 1rem;border-radius:1rem;font-size:.875rem;line-height:1.5}
+.msg.bot .msg-bubble{background:var(--gray-100);border-bottom-left-radius:.25rem}
+.msg.user .msg-bubble{background:var(--indigo);color:var(--white);border-bottom-right-radius:.25rem}
+.msg-time{font-size:.6875rem;color:var(--gray-400);margin-top:.25rem}
+/* Confirmation card */
+.confirm-card{background:var(--white);border:1.5px solid var(--indigo);border-radius:1rem;padding:1rem;margin:.5rem 0}
+.confirm-card h4{font-size:.875rem;font-weight:600;color:var(--indigo);margin-bottom:.5rem}
+.entry-item{background:var(--indigo-light);border-radius:.5rem;padding:.5rem .75rem;margin-bottom:.375rem;font-size:.8125rem}
+.confirm-btns{display:flex;gap:.5rem;margin-top:.75rem}
+.btn-confirm{flex:1;padding:.5rem;border:none;border-radius:.625rem;font-size:.8125rem;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-yes{background:var(--green);color:var(--white)}
+.btn-no{background:var(--gray-100);color:var(--gray-600)}
+/* Chat input */
+.chat-input-area{background:var(--white);border:1px solid var(--gray-200);border-radius:0 0 1rem 1rem;padding:.75rem}
+.chat-input-row{display:flex;gap:.5rem;align-items:flex-end}
+.chat-input{flex:1;padding:.625rem 1rem;border:1.5px solid var(--gray-200);border-radius:.75rem;font-size:.875rem;resize:none;outline:none;max-height:120px;font-family:inherit;transition:border-color .2s}
+.chat-input:focus{border-color:var(--indigo)}
+.send-btn{padding:.625rem 1.25rem;background:var(--indigo);color:var(--white);border:none;border-radius:.75rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:background .2s;white-space:nowrap}
+.send-btn:hover{background:var(--indigo-dark)}
+.send-btn:disabled{opacity:.5;cursor:not-allowed}
+.typing-indicator{display:flex;gap:.25rem;padding:.5rem .75rem;align-items:center}
+.typing-dot{width:.5rem;height:.5rem;background:var(--gray-400);border-radius:50%;animation:bounce .8s infinite}
+.typing-dot:nth-child(2){animation-delay:.15s}
+.typing-dot:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-.5rem)}}
+/* Dashboard */
+.score-hero{background:linear-gradient(135deg,var(--indigo) 0%,#7C3AED 100%);border-radius:1.5rem;padding:2rem;color:var(--white);text-align:center;margin-bottom:1.5rem;box-shadow:var(--shadow-lg)}
+.score-hero .score-label{font-size:.875rem;opacity:.8;margin-bottom:.5rem}
+.score-hero .score-value{font-size:4rem;font-weight:800;line-height:1}
+.score-hero .score-sub{font-size:.875rem;opacity:.7;margin-top:.5rem}
+.sub-scores{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem}
+.sub-score-card{background:var(--white);border-radius:1rem;padding:1.25rem;text-align:center;box-shadow:var(--shadow);border:1px solid var(--gray-200)}
+.sub-score-card .icon{font-size:1.5rem;margin-bottom:.5rem}
+.sub-score-card .label{font-size:.75rem;color:var(--gray-400);margin-bottom:.25rem}
+.sub-score-card .value{font-size:1.75rem;font-weight:700}
+.chart-card{background:var(--white);border-radius:1rem;padding:1.5rem;box-shadow:var(--shadow);border:1px solid var(--gray-200);margin-bottom:1.5rem}
+.chart-card h3{font-size:.9375rem;font-weight:600;color:var(--gray-800);margin-bottom:1rem}
+.range-btns{display:flex;gap:.375rem;margin-bottom:1rem}
+.range-btn{padding:.375rem .75rem;border:1.5px solid var(--gray-200);border-radius:.5rem;font-size:.75rem;font-weight:500;cursor:pointer;background:var(--white);color:var(--gray-600);transition:all .2s}
+.range-btn.active{border-color:var(--indigo);background:var(--indigo-light);color:var(--indigo)}
+/* Alerts */
+.alert-banner{border-radius:.75rem;padding:.875rem 1rem;margin-bottom:.75rem;display:flex;align-items:flex-start;gap:.75rem;border:1px solid}
+.alert-banner.high{background:#FEF2F2;border-color:#FECACA;color:#991B1B}
+.alert-banner.medium{background:#FFFBEB;border-color:#FDE68A;color:#92400E}
+.alert-banner.low{background:#EFF6FF;border-color:#BFDBFE;color:#1E40AF}
+.alert-dismiss{margin-left:auto;background:none;border:none;cursor:pointer;opacity:.6;font-size:1rem;padding:.125rem}
+.alert-dismiss:hover{opacity:1}
+/* Settings */
+.settings-section{background:var(--white);border-radius:1rem;padding:1.5rem;box-shadow:var(--shadow);border:1px solid var(--gray-200);margin-bottom:1.25rem}
+.settings-section h3{font-size:.9375rem;font-weight:600;margin-bottom:1.25rem;color:var(--gray-800)}
+.weight-row{margin-bottom:1rem}
+.weight-row label{display:flex;justify-content:space-between;font-size:.875rem;color:var(--gray-600);margin-bottom:.375rem}
+.weight-row label span{font-weight:700;color:var(--indigo)}
+.weight-row input[type=range]{width:100%;accent-color:var(--indigo)}
+.weight-total{font-size:.875rem;margin-top:.5rem}
+.weight-total.ok{color:var(--green)}
+.weight-total.bad{color:var(--red)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--gray-100)}
+.toggle-row:last-child{border-bottom:none}
+.toggle-row label{font-size:.875rem;color:var(--gray-600)}
+.toggle{position:relative;width:2.75rem;height:1.5rem;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--gray-200);border-radius:1rem;transition:.3s}
+.toggle-slider:before{content:'';position:absolute;width:1.125rem;height:1.125rem;left:.1875rem;bottom:.1875rem;background:var(--white);border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle input:checked+.toggle-slider{background:var(--indigo)}
+.toggle input:checked+.toggle-slider:before{transform:translateX(1.25rem)}
+.lang-btns{display:flex;gap:.75rem}
+.lang-btn{flex:1;padding:.625rem;border:1.5px solid var(--gray-200);border-radius:.75rem;font-size:.875rem;font-weight:500;cursor:pointer;background:var(--white);color:var(--gray-600);transition:all .2s;text-align:center}
+.lang-btn.active{border-color:var(--indigo);background:var(--indigo-light);color:var(--indigo)}
+/* Loading spinner */
+.spinner{display:inline-block;width:1rem;height:1rem;border:2px solid rgba(255,255,255,.3);border-top-color:var(--white);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:.375rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Score color helpers */
+.score-green{color:var(--green)}
+.score-yellow{color:var(--yellow)}
+.score-orange{color:var(--orange)}
+.score-red{color:var(--red)}
+/* Responsive */
+@media(max-width:640px){
+  .sub-scores{grid-template-columns:repeat(3,1fr);gap:.5rem}
+  .sub-score-card{padding:.75rem .5rem}
+  .sub-score-card .value{font-size:1.25rem}
+  .nav-brand span{display:none}
+  .score-hero .score-value{font-size:3rem}
+}
+/* Update notification */
+#update-banner{position:fixed;bottom:1rem;left:1rem;right:1rem;background:#1E40AF;color:var(--white);border-radius:1rem;padding:1rem 1.25rem;display:flex;align-items:center;justify-content:space-between;box-shadow:var(--shadow-lg);z-index:200;display:none}
+</style>
+</head>
+<body>
+<!-- Offline Banner -->
+<div id="offline-banner">📡 Hors ligne — les données seront synchronisées à la reconnexion</div>
+
+<!-- Auth Screen -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <h1>VIVARKA</h1>
+      <p id="auth-tagline">La trajectoire de ta vie</p>
+    </div>
+    <div class="tab-group">
+      <button class="tab-btn active" id="tab-login" onclick="switchAuthTab('login')">Connexion</button>
+      <button class="tab-btn" id="tab-register" onclick="switchAuthTab('register')">Inscription</button>
+    </div>
+    <div id="auth-error" class="alert-box alert-error hidden"></div>
+    <div id="auth-success" class="alert-box alert-success hidden"></div>
+    <form id="auth-form" onsubmit="handleAuth(event)">
+      <div class="form-group">
+        <label id="lbl-email">Email</label>
+        <input type="email" id="auth-email" placeholder="vous@exemple.com" required/>
+      </div>
+      <div class="form-group">
+        <label id="lbl-password">Mot de passe</label>
+        <input type="password" id="auth-password" placeholder="••••••••" required minlength="8"/>
+      </div>
+      <div class="form-group hidden" id="confirm-group">
+        <label id="lbl-confirm">Confirmer le mot de passe</label>
+        <input type="password" id="auth-confirm" placeholder="••••••••"/>
+      </div>
+      <div id="lockout-warn" class="alert-box alert-warn hidden"></div>
+      <button type="submit" class="btn-primary" id="auth-submit">Se connecter</button>
+    </form>
+  </div>
+</div>
+
+<!-- App Screen -->
+<div id="app-screen" class="hidden">
+  <nav>
+    <div class="nav-inner">
+      <div class="nav-brand">VIVARKA <span>La trajectoire de ta vie</span></div>
+      <div class="nav-tabs">
+        <button class="nav-tab active" onclick="showTab('chat')" id="nav-chat">💬 <span class="t" data-fr="Assistant" data-en="Chat">Assistant</span></button>
+        <button class="nav-tab" onclick="showTab('dashboard')" id="nav-dashboard">📊 <span class="t" data-fr="Tableau de bord" data-en="Dashboard">Tableau de bord</span></button>
+        <button class="nav-tab" onclick="showTab('settings')" id="nav-settings">⚙️ <span class="t" data-fr="Paramètres" data-en="Settings">Paramètres</span></button>
+      </div>
+      <div class="nav-right">
+        <button class="lang-toggle" onclick="toggleLanguage()" id="lang-btn">EN</button>
+        <button class="logout-btn" onclick="handleLogout()">⎋ <span class="t" data-fr="Quitter" data-en="Logout">Quitter</span></button>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <!-- Chat Tab -->
+    <div id="tab-chat">
+      <div class="chat-container">
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg bot">
+            <div class="msg-avatar">🤖</div>
+            <div>
+              <div class="msg-bubble" id="welcome-msg">Bonjour ! Je suis votre assistant santé VIVARKA. Décrivez vos repas, votre sommeil ou vos activités en langage naturel.</div>
+              <div class="msg-time" id="welcome-time"></div>
+            </div>
+          </div>
+        </div>
+        <div class="chat-input-area">
+          <div class="chat-input-row">
+            <textarea class="chat-input" id="chat-input" rows="1" placeholder="Ex: J'ai mangé une salade et bu un café ce matin..." onkeydown="handleChatKey(event)" oninput="autoResize(this)"></textarea>
+            <button class="send-btn" id="send-btn" onclick="sendMessage()">
+              <span class="t" data-fr="Envoyer" data-en="Send">Envoyer</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Tab -->
+    <div id="tab-dashboard" class="hidden">
+      <div id="score-hero" class="score-hero">
+        <div class="score-label t" data-fr="Score VIVARKA du jour" data-en="Today's VIVARKA Score">Score VIVARKA du jour</div>
+        <div class="score-value" id="vivarka-score">--</div>
+        <div class="score-sub" id="score-date-label"></div>
+      </div>
+      <div class="sub-scores">
+        <div class="sub-score-card">
+          <div class="icon">🥗</div>
+          <div class="label t" data-fr="Nutrition" data-en="Nutrition">Nutrition</div>
+          <div class="value" id="nutrition-score">--</div>
+        </div>
+        <div class="sub-score-card">
+          <div class="icon">😴</div>
+          <div class="label t" data-fr="Sommeil" data-en="Sleep">Sommeil</div>
+          <div class="value" id="sleep-score">--</div>
+        </div>
+        <div class="sub-score-card">
+          <div class="icon">🏃</div>
+          <div class="label t" data-fr="Activité" data-en="Activity">Activité</div>
+          <div class="value" id="activity-score">--</div>
+        </div>
+      </div>
+      <div id="alerts-container"></div>
+      <div class="chart-card">
+        <h3 class="t" data-fr="Évolution du score" data-en="Score Evolution">Évolution du score</h3>
+        <div class="range-btns">
+          <button class="range-btn active" onclick="setRange(7)" id="range-7">7j</button>
+          <button class="range-btn" onclick="setRange(30)" id="range-30">30j</button>
+          <button class="range-btn" onclick="setRange(90)" id="range-90">90j</button>
+        </div>
+        <canvas id="score-chart" height="200"></canvas>
+      </div>
+    </div>
+
+    <!-- Settings Tab -->
+    <div id="tab-settings" class="hidden">
+      <div class="settings-section">
+        <h3 class="t" data-fr="Pondération du score VIVARKA" data-en="VIVARKA Score Weights">Pondération du score VIVARKA</h3>
+        <div class="weight-row">
+          <label><span>🥗 <span class="t" data-fr="Nutrition" data-en="Nutrition">Nutrition</span></span><span id="w-nutrition-val">33%</span></label>
+          <input type="range" min="0" max="100" value="33" id="w-nutrition" oninput="updateWeights()"/>
+        </div>
+        <div class="weight-row">
+          <label><span>😴 <span class="t" data-fr="Sommeil" data-en="Sleep">Sommeil</span></span><span id="w-sleep-val">34%</span></label>
+          <input type="range" min="0" max="100" value="34" id="w-sleep" oninput="updateWeights()"/>
+        </div>
+        <div class="weight-row">
+          <label><span>🏃 <span class="t" data-fr="Activité" data-en="Activity">Activité</span></span><span id="w-activity-val">33%</span></label>
+          <input type="range" min="0" max="100" value="33" id="w-activity" oninput="updateWeights()"/>
+        </div>
+        <div class="weight-total" id="weight-total">Total: 100% ✓</div>
+      </div>
+
+      <div class="settings-section">
+        <h3 class="t" data-fr="Langue" data-en="Language">Langue</h3>
+        <div class="lang-btns">
+          <button class="lang-btn active" id="lang-fr" onclick="setLanguage('fr')">🇫🇷 Français</button>
+          <button class="lang-btn" id="lang-en" onclick="setLanguage('en')">🇬🇧 English</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3 class="t" data-fr="Notifications" data-en="Notifications">Notifications</h3>
+        <div class="toggle-row">
+          <label class="t" data-fr="Activer les notifications" data-en="Enable notifications">Activer les notifications</label>
+          <label class="toggle"><input type="checkbox" id="notif-enabled" checked onchange="saveSettings()"/><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <label class="t" data-fr="Inactivité prolongée" data-en="Prolonged inactivity">Inactivité prolongée</label>
+          <label class="toggle"><input type="checkbox" id="notif-inactivity" checked onchange="saveSettings()"/><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <label class="t" data-fr="Manque de sommeil" data-en="Sleep deprivation">Manque de sommeil</label>
+          <label class="toggle"><input type="checkbox" id="notif-sleep" checked onchange="saveSettings()"/><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <label class="t" data-fr="Mauvaise nutrition" data-en="Poor nutrition">Mauvaise nutrition</label>
+          <label class="toggle"><input type="checkbox" id="notif-nutrition" checked onchange="saveSettings()"/><span class="toggle-slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <label class="t" data-fr="Baisse du score" data-en="Score decline">Baisse du score</label>
+          <label class="toggle"><input type="checkbox" id="notif-score" checked onchange="saveSettings()"/><span class="toggle-slider"></span></label>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3 class="t" data-fr="Exporter mes données" data-en="Export my data">Exporter mes données</h3>
+        <div style="display:flex;gap:.75rem">
+          <button class="btn-primary" style="flex:1" onclick="exportData('json')">JSON</button>
+          <button class="btn-primary" style="flex:1;background:var(--green)" onclick="exportData('csv')">CSV</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3 style="color:var(--red)" class="t" data-fr="Zone de danger" data-en="Danger Zone">Zone de danger</h3>
+        <button class="btn-primary" style="background:var(--red)" onclick="confirmDeleteAccount()">
+          <span class="t" data-fr="Supprimer mon compte" data-en="Delete my account">Supprimer mon compte</span>
+        </button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Update Banner -->
+<div id="update-banner">
+  <span class="t" data-fr="Nouvelle version disponible" data-en="New version available">Nouvelle version disponible</span>
+  <button onclick="location.reload()" style="background:var(--white);color:#1E40AF;border:none;padding:.375rem .875rem;border-radius:.5rem;font-weight:600;cursor:pointer;font-size:.8125rem">
+    <span class="t" data-fr="Mettre à jour" data-en="Update">Mettre à jour</span>
+  </button>
+</div>
+<script>
+  // Replace these with your actual values, or use Vercel env vars
+  window.VIVARKA_SUPABASE_URL = 'YOUR_SUPABASE_URL';
+  window.VIVARKA_SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+</script><script src="app.js"></script>
+</body>
+</html>
+
